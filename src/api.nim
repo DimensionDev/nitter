@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import asyncdispatch, httpclient, strutils, sequtils, sugar
+import asyncdispatch, httpclient, strutils, sequtils, sugar, options
 import packedjson
 import types, query, formatters, consts, apiutils, parser, utils
 import experimental/parser
@@ -121,6 +121,11 @@ proc getGraphUserTweets*(id: string; kind: TimelineKind; after=""): Future[Profi
       of TimelineKind.articles: userArticlesUrl(id, cursor)
     js = await fetch(url)
   result = parseGraphTimeline(js, after)
+
+proc getGraphUserTimelinePage*(id: string; kind: TimelineKind; after=""): Future[tuple[timeline: Timeline, pinned: Option[Tweet]]] {.async.} =
+  # Returning Profile from an async proc drops the nested tweet sequence.
+  let profile = await getGraphUserTweets(id, kind, after)
+  result = (timeline: profile.tweets, pinned: profile.pinned)
 
 proc getGraphCommunity*(id: string): Future[Community] {.async.} =
   if id.len == 0: return
