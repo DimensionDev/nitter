@@ -24,6 +24,6 @@ COPY --from=nim /src/nitter/nitter ./
 COPY --from=nim /src/nitter/nitter.example.conf ./nitter.conf
 COPY --from=nim /src/nitter/public ./public
 EXPOSE 8080
-RUN useradd --system --home-dir /src --shell /usr/sbin/nologin nitter
+RUN useradd --uid 1000 --home-dir /src --shell /usr/sbin/nologin nitter
 USER nitter
 CMD ./nitter
