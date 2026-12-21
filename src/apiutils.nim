@@ -247,6 +247,16 @@ proc fetch*(req: ApiReq): Future[JsonNode] {.async.} =
           invalidate(session)
           raise rateLimitError()
 
+      # Locked cookie sessions can return HTTP 200 with data plus errors.
+      # Those bodies start with {"data", so getError does not see them.
+      if result.kind == JObject and result{"errors"}.kind == JArray and result{"errors"}.len > 0:
+        let objError = Error(result{"errors"}[0]{"code"}.getInt)
+        if objError notin errorsToSkip and objError != null:
+          echo "Fetch error, API: ", url.path, ", error: ", objError, ", session: ", session.pretty
+          if objError in {expiredToken, badToken, locked}:
+            invalidate(session)
+            raise rateLimitError()
+
 proc fetchRaw*(req: ApiReq): Future[string] {.async.} =
   retry:
     session = await getAndValidateSession(req)
