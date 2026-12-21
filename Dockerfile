@@ -1,7 +1,9 @@
-FROM nimlang/nim:2.2.6-alpine-regular as nim
+FROM nimlang/nim:2.4.4 AS nim
 LABEL maintainer="setenforce@protonmail.com"
 
-RUN apk --no-cache add libsass-dev pcre
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsass-dev libpcre3-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src/nitter
 
@@ -9,17 +11,19 @@ COPY nitter.nimble .
 RUN nimble install -y --depsOnly
 
 COPY . .
-RUN nimble build -d:danger -d:lto -d:strip --mm:refc \
+RUN nimble build -d:danger -d:strip --mm:refc \
     && nimble scss \
     && nimble md
 
-FROM alpine:latest
+FROM debian:bookworm-slim
 WORKDIR /src/
-RUN apk --no-cache add pcre ca-certificates openssl
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpcre3 ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=nim /src/nitter/nitter ./
 COPY --from=nim /src/nitter/nitter.example.conf ./nitter.conf
 COPY --from=nim /src/nitter/public ./public
 EXPOSE 8080
-RUN adduser -h /src/ -D -s /bin/sh nitter
+RUN useradd --uid 1000 --home-dir /src --shell /usr/sbin/nologin nitter
 USER nitter
 CMD ./nitter

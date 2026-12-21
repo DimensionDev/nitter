@@ -225,7 +225,18 @@ proc createJsonApiTimelineRouter*(cfg: Config) =
         timeline.beginning = true
         respJsonSuccess formatTimelineAsJson(timeline)
       else:
-        var profile = await fetchProfile(after, query, skipRail = true)
-        if profile.tweets.content.len == 0: respJsonError("User not found", "not_found", Http404)
-        profile.tweets.beginning = true
-        respJsonSuccess formatTimelineAsJson(profile.tweets, profile.pinned)
+        # Returning Profile across this await drops the tweet sequence.
+        let userId = await getUserId(@"name")
+        if userId.len == 0 or userId == "suspended":
+          respJsonError("User not found", "not_found", Http404)
+        let kind =
+          case query.kind
+          of replies: TimelineKind.replies
+          of QueryKind.media: TimelineKind.media
+          of QueryKind.articles: TimelineKind.articles
+          else: TimelineKind.tweets
+        var page = await getGraphUserTimelinePage(userId, kind, after)
+        if page.timeline.content.len == 0: respJsonError("User not found", "not_found", Http404)
+        page.timeline.beginning = true
+        page.timeline.query = query
+        respJsonSuccess formatTimelineAsJson(page.timeline, page.pinned)
