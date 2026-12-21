@@ -18,6 +18,9 @@ sessions.json*
 dump.rdb
 *.bak
 /tools/*.json*
+nimbledeps/
+nimble.paths
+nimble.develop
 
 node_modules
 debug_responses
